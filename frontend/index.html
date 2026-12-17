@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gemma 4 Local Chat</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <aside id="sidebar">
+    <button type="button" id="new-chat-btn">+ New Chat</button>
+    <div id="chat-list"></div>
+  </aside>
+
+  <main id="main">
+    <header>
+      <h2>Gemma 4 (12B) Chat</h2>
+      <div class="meta" id="tokens">Tokens: 0 / 8192</div>
+    </header>
+
+    <div id="chat"></div>
+
+    <form id="form">
+      <input id="prompt" type="text" placeholder="Type a message..." autocomplete="off" required />
+      <button type="submit" id="send-btn">Send</button>
+    </form>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

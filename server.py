@@ -1,5 +1,5 @@
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 import ollama
 from pydantic import BaseModel
 import sqlite3
@@ -65,10 +65,6 @@ def init_db(connection):
 
 connection = get_db()
 init_db(connection)
-
-@app.get('/')
-def load():
-    return FileResponse("index.html")
 
 
 @app.post('/chat')
@@ -201,3 +197,4 @@ def show_chat(chat_id: str):
 
     return [dict(row) for row in rows]
 
+app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
