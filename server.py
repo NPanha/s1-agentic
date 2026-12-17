@@ -59,6 +59,15 @@ def init_db(connection):
         )
     ''')
 
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS knowledge_chunks(
+            id integer primary key AUTOINCREMENT,
+            source text NOT NULL,
+            content text NOT NULL,
+            embedding text NOT NULL,
+            created_at text NOT NULL
+        )
+    ''')
     connection.commit()
     connection.close()
 
