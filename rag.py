@@ -1,0 +1,78 @@
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from FlagEmbedding import BGEM3FlagModel
+import sqlite3
+import numpy as np
+import json
+
+
+model = BGEM3FlagModel('BAAI/bge-m3', use_fp16=True)
+
+
+def text_cleaner(text: str)-> str:
+    return text.replace("\u200b", "")
+
+def chunker(text: str)-> list[str]:
+
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size = 1000,
+        chunk_overlap = 150,
+        separators=[""]
+    )
+
+    chunk_text = splitter.split_text(text)
+
+    return chunk_text
+
+def embedder(text: str):
+    
+    output = model.encode(text)
+
+    float_vector = output['dense_vecs']
+
+    return float_vector
+
+def retreiver(prompt: str, k: int = 3, min_score: float = 0.6):
+
+    prompt_clean = text_cleaner(prompt)
+    prompt_vector = embedder(prompt_clean)
+    prompt_np = np.array(prompt_vector)
+
+    connection = None
+    try:
+        connection = sqlite3.connect("data.db")
+        cursor = connection.cursor()
+
+        cursor.execute('''SELECT content, embedding from knowledge_chunks''')
+        rows = cursor.fetchall()
+
+        if len(rows) == 0:
+            return []
+
+    finally:
+        connection.close()
+
+    chunk_prompt = np.linalg.norm(prompt_np)
+    if chunk_prompt == 0:
+        return []
+
+    answer = []
+
+    for content, embedding in rows:  
+
+        embedding_json = json.loads(embedding)
+        embedding_np = np.array(embedding_json)
+        embedding_chunk = np.linalg.norm(embedding_np)
+        if embedding_chunk == 0:
+            continue
+
+        score = np.dot(prompt_np, embedding_np) / (chunk_prompt * embedding_chunk)
+
+        if score > min_score:
+            answer.append((score, content))
+
+    answer.sort(key=lambda x: x[0], reverse=True)
+    k_answer = answer[:k]
+
+    return [content for score, content in k_answer]
+
+
