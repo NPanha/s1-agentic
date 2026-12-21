@@ -1,111 +1,217 @@
-const chat = document.getElementById("chat");
-const chatList = document.getElementById("chat-list");
-const newChatBtn = document.getElementById("new-chat-btn");
-const form = document.getElementById("form");
-const input = document.getElementById("prompt");
-const sendBtn = document.getElementById("send-btn");
-const tokensEl = document.getElementById("tokens");
+const chatListEl = document.getElementById("chatList");
+const messagesEl = document.getElementById("messages");
+const messagesWrapper = document.getElementById("messagesWrapper");
+const emptyStateEl = document.getElementById("emptyState");
+const chatTitleEl = document.getElementById("chatTitle");
+const tokenCounterEl = document.getElementById("tokenCounter");
+const promptInput = document.getElementById("promptInput");
+const sendBtn = document.getElementById("sendBtn");
+const chatForm = document.getElementById("chatForm");
+const newChatBtn = document.getElementById("newChatBtn");
+const sidebar = document.getElementById("sidebar");
+const collapseSidebarBtn = document.getElementById("collapseSidebarBtn");
+const openSidebarBtn = document.getElementById("openSidebarBtn");
+const themeToggleBtn = document.getElementById("themeToggleBtn");
 
 let activeChatId = null;
+let isSending = false;
 
-function addMsg(sender, text, cls) {
-  const div = document.createElement("div");
-  div.className = `msg ${cls}`;
-  div.textContent = `${sender}: ${text}`;
-  chat.appendChild(div);
-  chat.scrollTop = chat.scrollHeight;
-  return div;
+const ASSISTANT_STAR_SVG = `
+  <svg class="assistant-avatar" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z" fill="currentColor" />
+  </svg>
+`;
+
+/* Theme */
+function initTheme() {
+  const saved = localStorage.getItem("theme") || "light";
+  document.documentElement.setAttribute("data-theme", saved);
 }
 
+themeToggleBtn.addEventListener("click", () => {
+  const current = document.documentElement.getAttribute("data-theme");
+  const next = current === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("theme", next);
+});
+
+/* Sidebar toggle */
+collapseSidebarBtn.addEventListener("click", () => {
+  sidebar.classList.toggle("collapsed");
+  openSidebarBtn.style.display = sidebar.classList.contains("collapsed")
+    ? "inline-flex"
+    : "";
+});
+
+openSidebarBtn.addEventListener("click", () => {
+  sidebar.classList.remove("collapsed");
+  openSidebarBtn.style.display = "";
+});
+
+/* Auto-resize textarea */
+promptInput.addEventListener("input", () => {
+  promptInput.style.height = "auto";
+  promptInput.style.height = Math.min(promptInput.scrollHeight, 180) + "px";
+  sendBtn.disabled = !promptInput.value.trim() || isSending;
+});
+
+promptInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    if (!sendBtn.disabled) {
+      chatForm.requestSubmit();
+    }
+  }
+});
+
+/* UI helpers */
+function scrollToBottom() {
+  messagesWrapper.scrollTop = messagesWrapper.scrollHeight;
+}
+
+function appendMessage(role, content) {
+  emptyStateEl.style.display = "none";
+
+  const wrapper = document.createElement("div");
+  wrapper.className = `message ${role}`;
+
+  if (role === "assistant") {
+    wrapper.innerHTML = ASSISTANT_STAR_SVG;
+  }
+
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = content;
+  wrapper.appendChild(bubble);
+
+  messagesEl.appendChild(wrapper);
+  scrollToBottom();
+  return wrapper;
+}
+
+function appendThinking() {
+  emptyStateEl.style.display = "none";
+  const wrapper = document.createElement("div");
+  wrapper.className = "message assistant";
+  wrapper.innerHTML = `
+    ${ASSISTANT_STAR_SVG}
+    <div class="thinking"><span></span><span></span><span></span></div>
+  `;
+  messagesEl.appendChild(wrapper);
+  scrollToBottom();
+  return wrapper;
+}
+
+/* API calls */
 async function loadChats() {
   const res = await fetch("/chats");
-  const chats = await res.json();
+  if (!res.ok) return;
+  const data = await res.json();
+  const chats = Array.isArray(data) ? data : data.chats || [];
 
-  chatList.innerHTML = "";
-  for (const c of chats) {
-    const item = document.createElement("div");
-    item.className = "chat-item" + (c.id === activeChatId ? " active" : "");
-    item.textContent = c.title;
-    item.title = c.title;
-    item.addEventListener("click", () => selectChat(c.id));
-    chatList.appendChild(item);
-  }
-  return chats;
+  chatListEl.innerHTML = "";
+  chats.forEach((chat) => {
+    const btn = document.createElement("button");
+    btn.className = "chat-item" + (chat.id === activeChatId ? " active" : "");
+    btn.textContent = chat.title || "New chat";
+    btn.addEventListener("click", () => selectChat(chat.id, chat.title));
+    chatListEl.appendChild(btn);
+  });
 }
 
 async function createNewChat() {
   const res = await fetch("/chats", { method: "POST" });
+  if (!res.ok) return null;
   const data = await res.json();
-  activeChatId = data.chat_id;
-  chat.innerHTML = "";
-  tokensEl.textContent = "Tokens: 0 / 8192";
+  activeChatId = data.id || data.chat_id;
+  chatTitleEl.textContent = data.title || "New chat";
+  messagesEl.innerHTML = "";
+  emptyStateEl.style.display = "block";
+  tokenCounterEl.textContent = "0 tokens";
   await loadChats();
-  input.focus();
+  return activeChatId;
 }
 
-async function selectChat(chatId) {
+async function selectChat(chatId, title) {
   activeChatId = chatId;
+  chatTitleEl.textContent = title || "New chat";
+  messagesEl.innerHTML = "";
+  emptyStateEl.style.display = "none";
+
   const res = await fetch(`/chats/${chatId}`);
   if (!res.ok) return;
+  const data = await res.json();
+  const msgs = Array.isArray(data) ? data : data.messages || [];
 
-  const messages = await res.json();
-  chat.innerHTML = "";
-  for (const m of messages) {
-    if (m.role === "user") {
-      addMsg("You", m.content, "user");
-    } else if (m.role === "assistant") {
-      addMsg("Gemma 4", m.content, "bot");
-    }
+  if (msgs.length === 0) {
+    emptyStateEl.style.display = "block";
+  } else {
+    msgs.forEach((m) => appendMessage(m.role, m.content));
   }
-  tokensEl.textContent = "Tokens: — / 8192";
+
   await loadChats();
 }
 
-newChatBtn.addEventListener("click", createNewChat);
+newChatBtn.addEventListener("click", () => {
+  createNewChat();
+  promptInput.focus();
+});
 
-form.addEventListener("submit", async (e) => {
+chatForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const text = input.value.trim();
-  if (!text) return;
+  const prompt = promptInput.value.trim();
+  if (!prompt || isSending) return;
+
+  isSending = true;
+  sendBtn.disabled = true;
+  promptInput.value = "";
+  promptInput.style.height = "auto";
 
   if (!activeChatId) {
     await createNewChat();
   }
 
-  addMsg("You", text, "user");
-  input.value = "";
-  sendBtn.disabled = true;
-  const statusDiv = addMsg("Gemma 4", "Thinking...", "bot");
+  appendMessage("user", prompt);
+  const thinkingEl = appendThinking();
 
   try {
     const res = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: activeChatId, prompt: text }),
+      body: JSON.stringify({
+        chat_id: activeChatId,
+        prompt: prompt,
+      }),
     });
 
+    thinkingEl.remove();
+
     if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+      appendMessage("assistant", "Error: failed to get a response from the server.");
+      return;
     }
 
     const data = await res.json();
-    statusDiv.textContent = `Gemma 4: ${data.reply}`;
-    tokensEl.textContent = `Tokens: ${data.tokens_used} / 8192`;
+    appendMessage("assistant", data.reply);
+
+    if (typeof data.tokens_used === "number") {
+      tokenCounterEl.textContent = `${data.tokens_used.toLocaleString()} tokens`;
+    }
+
+    if (data.title) {
+      chatTitleEl.textContent = data.title;
+    }
+
     await loadChats();
   } catch (err) {
-    statusDiv.textContent = `Error: ${err.message}`;
+    thinkingEl.remove();
+    appendMessage("assistant", "Network error: is your FastAPI server running?");
   } finally {
-    sendBtn.disabled = false;
-    input.focus();
+    isSending = false;
+    sendBtn.disabled = !promptInput.value.trim();
+    promptInput.focus();
   }
 });
 
-// Boot: load existing threads or start a fresh one
-(async () => {
-  const chats = await loadChats();
-  if (chats.length > 0) {
-    await selectChat(chats[0].id);
-  } else {
-    await createNewChat();
-  }
-})();
+initTheme();
+loadChats();
