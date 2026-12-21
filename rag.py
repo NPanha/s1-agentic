@@ -1,11 +1,8 @@
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from FlagEmbedding import BGEM3FlagModel
 import sqlite3
 import numpy as np
 import json
-
-
-model = BGEM3FlagModel('BAAI/bge-m3', use_fp16=True)
+import ollama
 
 
 def text_cleaner(text: str)-> str:
@@ -25,11 +22,9 @@ def chunker(text: str)-> list[str]:
 
 def embedder(text: str):
     
-    output = model.encode(text)
+    response = ollama.embed(model="bge-m3", input=text)
 
-    float_vector = output['dense_vecs']
-
-    return float_vector
+    return response["embeddings"][0]
 
 def retreiver(prompt: str, k: int = 3, min_score: float = 0.6):
 

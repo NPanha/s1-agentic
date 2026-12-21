@@ -5,10 +5,18 @@ from pydantic import BaseModel
 import sqlite3
 import uuid
 from datetime import datetime, timezone
+import rag
 
 app = FastAPI()
+ai_prompt = '''You are a helpful assistant. Answer the user's question by combining:
+1. The retrieved document context (when provided and relevant).
+2. The conversation history.
+3. Your own general knowledge if the context doesn't cover the question.
 
-system_prompt = {"role" : "system", "content": "You are a helpful, concise assistant."}
+Prioritize the retrieved context for specific facts from the user's documents. Do not mention "Chunk 1" or "the provided context" unless helpful.'''
+
+
+system_prompt = {"role" : "system", "content": ai_prompt}
 num_ctx = 8192
 
 class Prompt(BaseModel):
@@ -65,7 +73,7 @@ def init_db(connection):
             source text NOT NULL,
             content text NOT NULL,
             embedding text NOT NULL,
-            created_at text NOT NULL
+            UNIQUE(source, content)
         )
     ''')
     connection.commit()
@@ -100,12 +108,21 @@ def chat(req: Prompt):
             "SELECT role, content FROM messages WHERE chat_id = ? ORDER BY id ASC",
             (req.chat_id,)
         )
-            
+
+        user_chunks = rag.retreiver(req.prompt)
+
         rows = cursor.fetchall()
         messages = [{"role": r["role"], "content": r["content"]} for r in rows]
 
         if len(messages) > 21:
             messages = messages[:1] + messages[-20:]
+
+        if user_chunks:
+            context = "\n\n".join(user_chunks)
+            messages[-1]["content"] = (
+            f"Relevant document context:\n{context}\n\n"
+            f"Question: {messages[-1]['content']}"
+            )
         
         res = ollama.chat(
             model="gemma4:12b",
