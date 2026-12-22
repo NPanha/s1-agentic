@@ -2,10 +2,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 import ollama
 from pydantic import BaseModel
-import sqlite3
 import uuid
 from datetime import datetime, timezone
 import rag
+import db
 
 app = FastAPI()
 ai_prompt = '''You are a helpful assistant. Answer the user's question by combining:
@@ -24,71 +24,16 @@ class Prompt(BaseModel):
     chat_id: str
 
 
-def get_db():
-    connection = sqlite3.connect('data.db')
-    cursor = connection.cursor()
 
-    cursor.execute('''
-        PRAGMA foreign_keys = ON
-    ''')
-
-    cursor.execute('''
-        PRAGMA foreign_keys;
-    ''')
-
-    answer = cursor.fetchone()
-
-    if answer[0] != 1:
-        raise RuntimeError("PRAGMA foreign keys are not on")
-
-    connection.row_factory = sqlite3.Row
-
-    return connection
-
-def init_db(connection):
-
-    cursor = connection.cursor()
-
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS chats(
-            id text primary key NOT NULL,
-            title text NOT NULL,
-            updated_at text NOT NULL
-        )
-    ''')
-
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS messages(
-            id integer primary key AUTOINCREMENT,
-            chat_id text NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
-            role text NOT NULL,
-            content text NOT NULL,
-            created_at text NOT NULL
-        )
-    ''')
-
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS knowledge_chunks(
-            id integer primary key AUTOINCREMENT,
-            source text NOT NULL,
-            content text NOT NULL,
-            embedding text NOT NULL,
-            UNIQUE(source, content)
-        )
-    ''')
-    connection.commit()
-    connection.close()
-
-
-connection = get_db()
-init_db(connection)
-
+connection = db.get_db()
+db.init_db(connection)
+connection.close()
 
 @app.post('/chat')
 def chat(req: Prompt):
     global num_ctx
 
-    connection = get_db()
+    connection = db.get_db()
     cursor = connection.cursor()
     now = datetime.now(timezone.utc).isoformat()
 
@@ -165,7 +110,7 @@ def chat(req: Prompt):
 
 @app.post('/chats')
 def new_chat():
-    connection = get_db()
+    connection = db.get_db()
     cursor = connection.cursor()
 
     chat_id = str(uuid.uuid4())
@@ -188,7 +133,7 @@ def new_chat():
 
 @app.get('/chats')
 def list_chats():
-    connection = get_db()
+    connection = db.get_db()
     cursor = connection.cursor()
 
     query = "SELECT id, title, updated_at FROM chats ORDER BY updated_at DESC"
@@ -201,7 +146,7 @@ def list_chats():
 
 @app.get('/chats/{chat_id}')
 def show_chat(chat_id: str):
-    connection = get_db()
+    connection = db.get_db()
     cursor = connection.cursor()
 
     try: 
@@ -225,7 +170,7 @@ def show_chat(chat_id: str):
 
 @app.delete("/chats/{chat_id}")
 def delete_chat(chat_id: str):
-    conn = get_db()
+    conn = db.get_db()
     try:
         cursor = conn.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
         conn.commit()

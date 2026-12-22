@@ -3,7 +3,6 @@ from docx import Document
 from pypdf import PdfReader
 import pandas as pd
 import rag 
-import server
 import json
 
 def load_files(file:str):
@@ -62,23 +61,8 @@ def ingest(directory: str):
         for chunk in file_chunks:
             vector = rag.embedder(chunk)
             vector_json = json.dumps(vector)
-            insert_chunk(str(file), chunk, vector_json)
+            rag.insert_chunk(str(file), chunk, vector_json)
 
-
-
-def insert_chunk(source, content, embedding):
-
-    query = "INSERT OR IGNORE into knowledge_chunks (source, content, embedding) VALUES(?,?,?)"
-    value = (source, content, embedding)
-
-    connection = server.get_db()
-    try:
-        cursor = connection.cursor()
-
-        cursor.execute(query, value)
-        connection.commit()
-    finally:
-        connection.close()
 
 
 if __name__ == "__main__":
