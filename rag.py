@@ -26,7 +26,7 @@ def embedder(text: str):
 
     return response["embeddings"][0]
 
-def retreiver(prompt: str, k: int = 3, min_score: float = 0.6):
+def retreiver(prompt: str, k: int = 3, min_score: float = 0.4)-> list[str]:
 
     prompt_clean = text_cleaner(prompt)
     prompt_vector = embedder(prompt_clean)

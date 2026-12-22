@@ -66,7 +66,6 @@ def ingest(directory: str):
 
 
 
-
 def insert_chunk(source, content, embedding):
 
     query = "INSERT OR IGNORE into knowledge_chunks (source, content, embedding) VALUES(?,?,?)"
@@ -80,3 +79,8 @@ def insert_chunk(source, content, embedding):
         connection.commit()
     finally:
         connection.close()
+
+
+if __name__ == "__main__":
+    ingest("docs")
+    
