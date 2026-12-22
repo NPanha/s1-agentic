@@ -223,4 +223,18 @@ def show_chat(chat_id: str):
 
     return [dict(row) for row in rows]
 
+@app.delete("/chats/{chat_id}")
+def delete_chat(chat_id: str):
+    conn = get_db()
+    try:
+        cursor = conn.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
+        conn.commit()
+
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Chat not found")
+
+        return {"status": "deleted", "chat_id": chat_id}
+    finally:
+        conn.close()
+
 app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
