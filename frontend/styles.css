@@ -166,19 +166,27 @@ body {
 
 .chat-item {
   width: 100%;
-  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  padding: 9px 10px;
+  padding: 7px 8px 7px 10px;
   border-radius: var(--radius-sm);
   font-size: 0.88rem;
   font-family: var(--font-sans);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.chat-item-title {
+  flex: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .chat-item:hover {
@@ -190,6 +198,32 @@ body {
   background: var(--bg-active);
   color: var(--text-primary);
   font-weight: 500;
+}
+
+.delete-chat-btn {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.chat-item:hover .delete-chat-btn,
+.chat-item.active .delete-chat-btn {
+  opacity: 1;
+}
+
+.delete-chat-btn:hover {
+  color: #c0392b;
+  background: rgba(192, 57, 43, 0.12);
 }
 
 .sidebar-footer {

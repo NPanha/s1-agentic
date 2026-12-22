@@ -111,12 +111,62 @@ async function loadChats() {
 
   chatListEl.innerHTML = "";
   chats.forEach((chat) => {
-    const btn = document.createElement("button");
-    btn.className = "chat-item" + (chat.id === activeChatId ? " active" : "");
-    btn.textContent = chat.title || "New chat";
-    btn.addEventListener("click", () => selectChat(chat.id, chat.title));
-    chatListEl.appendChild(btn);
+    const item = document.createElement("div");
+    item.className = "chat-item" + (chat.id === activeChatId ? " active" : "");
+
+    const titleSpan = document.createElement("span");
+    titleSpan.className = "chat-item-title";
+    titleSpan.textContent = chat.title || "New chat";
+
+    const delBtn = document.createElement("button");
+    delBtn.className = "delete-chat-btn";
+    delBtn.title = "Delete chat";
+    delBtn.setAttribute("aria-label", "Delete chat");
+    delBtn.innerHTML = `
+      <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="3 6 5 6 21 6" />
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+      </svg>
+    `;
+
+    delBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      deleteChat(chat.id);
+    });
+
+    item.addEventListener("click", () => selectChat(chat.id, chat.title));
+
+    item.appendChild(titleSpan);
+    item.appendChild(delBtn);
+    chatListEl.appendChild(item);
   });
+}
+
+async function deleteChat(chatId) {
+  const confirmed = confirm("Delete this chat?");
+  if (!confirmed) return;
+
+  const res = await fetch(`/chats/${chatId}`, {
+    method: "DELETE",
+  });
+
+  if (!res.ok) {
+    console.error("Failed to delete chat:", await res.text());
+    return;
+  }
+
+  if (chatId === activeChatId) {
+    activeChatId = null;
+    chatTitleEl.textContent = "New chat";
+    messagesEl.innerHTML = "";
+    emptyStateEl.style.display = "block";
+    tokenCounterEl.textContent = "0 tokens";
+  }
+
+  await loadChats();
 }
 
 async function createNewChat() {
