@@ -20,10 +20,7 @@ def ingest(lang):
         text = scrape(soup)
         chunks = rag.chunker(text)
 
-        for chunk in chunks:
-            vector = rag.embedder(chunk)
-            vector_json = json.dumps(vector)
-            insert_chunk(current, chunk, vector_json)
+        rag.loop_chunk(chunks, current)
         
         for tag in soup.find_all("a", href = True):
             clean_url = urldefrag(urljoin(current, tag["href"]))[0]
@@ -50,19 +47,6 @@ def scrape(soup):
 
     return clean
 
-def insert_chunk(source, content, embedding):
-
-    query = "INSERT OR IGNORE into knowledge_chunks (source, content, embedding) VALUES(?,?,?)"
-    value = (source, content, embedding)
-
-    connection = server.get_db()
-    try:
-        cursor = connection.cursor()
-
-        cursor.execute(query, value)
-        connection.commit()
-    finally:
-        connection.close()
 
 if __name__ == "__main__":
     ingest("en")

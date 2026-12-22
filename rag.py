@@ -3,6 +3,7 @@ import sqlite3
 import numpy as np
 import json
 import ollama
+import db
 
 
 def text_cleaner(text: str)-> str:
@@ -70,4 +71,23 @@ def retreiver(prompt: str, k: int = 3, min_score: float = 0.4)-> list[str]:
 
     return [content for score, content in k_answer]
 
+def insert_chunk(source, content, embedding):
 
+    query = "INSERT OR IGNORE into knowledge_chunks (source, content, embedding) VALUES(?,?,?)"
+    value = (source, content, embedding)
+
+    connection = db.get_db()
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute(query, value)
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def loop_chunk(chunks, source):
+    for chunk in chunks:
+        vector = embedder(chunk)
+        vector_json = json.dumps(vector)
+        insert_chunk(source, chunk, vector_json)
