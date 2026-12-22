@@ -86,5 +86,8 @@ def insert_chunk(source, content, embedding):
         connection.close()
 
 
-def loop_chunk():
-    pass
+def loop_chunk(chunks, source):
+    for chunk in chunks:
+        vector = embedder(chunk)
+        vector_json = json.dumps(vector)
+        insert_chunk(source, chunk, vector_json)

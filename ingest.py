@@ -58,10 +58,8 @@ def ingest(directory: str):
         file_clean = rag.text_cleaner(file_text)
         file_chunks = rag.chunker(file_clean)
 
-        for chunk in file_chunks:
-            vector = rag.embedder(chunk)
-            vector_json = json.dumps(vector)
-            rag.insert_chunk(str(file), chunk, vector_json)
+
+        rag.loop_chunk(file_chunks, str(file))
 
 
 

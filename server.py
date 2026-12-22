@@ -27,7 +27,6 @@ class Prompt(BaseModel):
 
 connection = db.get_db()
 db.init_db(connection)
-connection.close()
 
 @app.post('/chat')
 def chat(req: Prompt):
